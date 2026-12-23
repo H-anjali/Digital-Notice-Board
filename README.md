@@ -24,6 +24,8 @@ without Firebase keys.
 
 ## Run it
 
+For a Podman-based setup you can give to friends, see [`SETUP.md`](SETUP.md).
+
 Two terminals.
 
 **Backend**

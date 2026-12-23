@@ -1,0 +1,46 @@
+# Start with: podman compose --env-file frontend/.env up -d --build
+# The frontend build needs the VITE_FIREBASE_* values from frontend/.env.
+services:
+  backend:
+    image: localhost/gen-ai-backend:latest
+    build:
+      context: ./backend
+      dockerfile: Containerfile
+    container_name: gen-ai-backend
+    env_file:
+      - ./backend/.env
+    environment:
+      DATABASE_URL: sqlite:////app/department.db
+      STORAGE_DIR: /app/var/attachments
+      FIREBASE_CREDENTIALS_FILE: /run/secrets/firebase-service-account.json
+    volumes:
+      - ./backend/department.db:/app/department.db
+      - ./backend/var/attachments:/app/var/attachments
+      - ./backend/firebase-service-account.json:/run/secrets/firebase-service-account.json:ro
+    expose:
+      - "8010"
+    restart: unless-stopped
+
+  frontend:
+    image: localhost/gen-ai-frontend:latest
+    container_name: gen-ai-frontend
+    build:
+      context: ./frontend
+      dockerfile: Containerfile
+      args:
+        VITE_FIREBASE_API_KEY: ${VITE_FIREBASE_API_KEY}
+        VITE_FIREBASE_AUTH_DOMAIN: ${VITE_FIREBASE_AUTH_DOMAIN}
+        VITE_FIREBASE_PROJECT_ID: ${VITE_FIREBASE_PROJECT_ID}
+        VITE_FIREBASE_APP_ID: ${VITE_FIREBASE_APP_ID}
+        VITE_FIREBASE_STORAGE_BUCKET: ${VITE_FIREBASE_STORAGE_BUCKET}
+        VITE_FIREBASE_MESSAGING_SENDER_ID: ${VITE_FIREBASE_MESSAGING_SENDER_ID}
+        VITE_FIREBASE_GOOGLE_SIGN_IN: ${VITE_FIREBASE_GOOGLE_SIGN_IN}
+    ports:
+      - "3000:80"
+    depends_on:
+      backend:
+        condition: service_started
+        # nginx resolves the backend name once at start. Recreate the frontend
+        # when the backend is recreated so nginx gets the new address.
+        restart: true
+    restart: unless-stopped
